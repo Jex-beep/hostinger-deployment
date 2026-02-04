@@ -1,24 +1,42 @@
+require('dotenv').config(); // Essential: Loads variables from Hostinger Dashboard or .env file
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const path = require('path');
 const bcrypt = require('bcrypt');
-require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const app = express();
 
-// --- 1. THE CRITICAL FIX: INCREASE PAYLOAD LIMITS ---
-app.use(cors());
+// --- CORS CONFIGURATION (Essential for Production) ---
+const allowedOrigins = [
+  'http://localhost:4200', 
+  'https://mjqualitycars.com', 
+  'https://www.mjqualitycars.com'
+];
+
+app.use(cors({
+  origin: function (origin, callback) {
+    // allow requests with no origin (like mobile apps or curl requests)
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.indexOf(origin) === -1) {
+      return callback(new Error('CORS policy violation'), false);
+    }
+    return callback(null, true);
+  },
+  credentials: true
+}));
+
 app.use(express.json({ limit: '50mb' })); 
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
+// --- DATABASE CONNECTION ---
+// Ensure MONGODB_URI is set in your Hostinger Environment Variables
 mongoose.connect(process.env.MONGODB_URI)
   .then(() => console.log("✅ MJ Quality Cars Database: ONLINE"))
   .catch(err => console.log("❌ Connection Error: ", err));
 
 // --- SCHEMAS ---
 
-// Product Schema
 const CarSchema = new mongoose.Schema({
   make: String,
   model: String,
@@ -39,7 +57,6 @@ const CarSchema = new mongoose.Schema({
 });
 const Car = mongoose.model('Car', CarSchema);
 
-// NEW: Blog Schema (Mirrors Car structure for maximum compatibility)
 const BlogSchema = new mongoose.Schema({
   title: String,
   category: { type: String, default: 'Guides' },
@@ -50,19 +67,22 @@ const BlogSchema = new mongoose.Schema({
   image: String, 
   description: String,
   content: String
-}, { collection: 'blogs' }); // Explicitly names the "folder" in MongoDB
+}, { collection: 'blogs' });
 const Blog = mongoose.model('Blog', BlogSchema);
 
-// Admin Schema
 const AdminSchema = new mongoose.Schema({
   username: { type: String, required: true, unique: true },
   password: { type: String, required: true }
 });
 const Admin = mongoose.model('Admin', AdminSchema);
 
+// --- HEALTH CHECK ROUTE ---
+// Useful for verifying the backend is "awake" without needing the frontend
+app.get('/', (req, res) => {
+  res.send('🚀 M&J Quality Cars API is Running Successfully');
+});
 
-
-// --- API ROUTES: CARS (Products) ---
+// --- API ROUTES: CARS ---
 
 app.post('/api/cars', async (req, res) => {
   try {
@@ -110,23 +130,18 @@ app.delete('/api/cars/:id', async (req, res) => {
   }
 });
 
-// --- API ROUTES: BLOGS (Articles) ---
+// --- API ROUTES: BLOGS ---
 
-// Add Blog (Mirrors addCar)
 app.post('/api/blogs', async (req, res) => {
   try {
-    console.log("📥 Receiving Blog Data...");
     const newBlog = new Blog(req.body);
     const savedBlog = await newBlog.save();
-    console.log("✅ Blog Created in MongoDB");
     res.status(201).json(savedBlog);
   } catch (error) {
-    console.error("Blog Save Error:", error);
     res.status(500).json({ message: "Error adding blog", error });
   }
 });
 
-// Update Blog (Mirrors updateCar)
 app.patch('/api/blogs/:id', async (req, res) => {
   try {
     const updatedBlog = await Blog.findByIdAndUpdate(req.params.id, { $set: req.body }, { new: true });
@@ -136,17 +151,15 @@ app.patch('/api/blogs/:id', async (req, res) => {
   }
 });
 
-// Get All Blogs
 app.get('/api/blogs', async (req, res) => {
   try {
-    const blogs = await Blog.find().sort({ createdAt: -1 }); // Newest first
+    const blogs = await Blog.find().sort({ createdAt: -1 });
     res.json(blogs);
   } catch (err) {
     res.status(500).json({ message: "Error fetching blogs" });
   }
 });
 
-// Get Single Blog
 app.get('/api/blogs/:id', async (req, res) => {
   try {
     const blog = await Blog.findById(req.params.id);
@@ -157,7 +170,6 @@ app.get('/api/blogs/:id', async (req, res) => {
   }
 });
 
-// Delete Blog
 app.delete('/api/blogs/:id', async (req, res) => {
   try {
     await Blog.findByIdAndDelete(req.params.id);
@@ -184,4 +196,9 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
-app.listen(3000, () => console.log("🚀 Server running on http://localhost:3000"));
+// --- START SERVER ---
+// Hostinger uses process.env.PORT to assign your app a port dynamically
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`🚀 MJ Quality Cars API running on Port: ${PORT}`);
+});

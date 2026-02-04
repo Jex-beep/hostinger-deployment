@@ -1,14 +1,15 @@
 <IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
 
-RewriteEngine On
+  # 1. Skip rewriting for the /api folder (where your backend lives)
+  RewriteRule ^api/ - [L]
 
-RewriteBase /
+  # 2. If the requested file or directory exists, serve it normally
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
 
-RewriteRule ^index\.html$ - [L]
-
-RewriteCond %{REQUEST_FILENAME} !-f
-
-RewriteCond %{REQUEST_FILENAME} !-d
-
-RewriteRule . /index.html [L]
+  # 3. Otherwise, send everything to index.html for Angular routing
+  RewriteRule . /index.html [L]
 </IfModule>
