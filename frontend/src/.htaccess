@@ -15,7 +15,7 @@
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^ - [L]
 
-  # 4. ANGULAR ROUTING (The "Magic" Step)
+  # 4. ANGULAR ROUTING 
   # Everything else goes to index.html so Angular can show /products, /adminlogin, etc.
   RewriteRule . /index.html [L]
 </IfModule>

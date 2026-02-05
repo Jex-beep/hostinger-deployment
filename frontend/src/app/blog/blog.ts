@@ -8,6 +8,7 @@ import { Footer } from '../footer/footer';
 import { BlogService } from '../services/blogs';
 import { AuthService } from '../services/auth';
 import { QuillModule } from 'ngx-quill';
+import { Router, NavigationEnd } from '@angular/router';
 
 @Component({
   selector: 'app-blog',
@@ -257,4 +258,14 @@ export class Blog implements OnInit {
     if (this.selectedCategory === 'All') return this.blogs;
     return this.blogs.filter(post => post.category.toLowerCase() === this.selectedCategory.toLowerCase());
   }
-}
+
+  // Added
+
+  constructor(private router: Router) {
+  this.router.events.subscribe(event => {
+    if (event instanceof NavigationEnd) {
+      (window as any).gtag('config', 'G-R5W1YYRC92', { page_path: event.urlAfterRedirects });
+      console.log('GA page view:', event.urlAfterRedirects);
+    }
+  });
+}}
